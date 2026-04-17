@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>車両基地入換 — 教材設計と railway-shunting-diagram スキルの図解</title>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: "neutral",
+      flowchart: { curve: "basis", padding: 12 },
+      themeVariables: { fontFamily: "system-ui, sans-serif" }
+    });
+    await mermaid.run({ querySelector: ".mermaid" });
+  </script>
+  <style>
+    body {
+      font-family: system-ui, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem;
+      line-height: 1.6;
+      color: #1a1a1a;
+      background: #fafafa;
+    }
+    h1 { font-size: 1.35rem; margin-bottom: 0.25rem; }
+    .sub { color: #555; font-size: 0.9rem; margin-bottom: 1rem; }
+    .path-note {
+      font-size: 0.85rem;
+      background: #f0f4f8;
+      border-left: 3px solid #1565c0;
+      padding: 0.6rem 0.85rem;
+      margin-bottom: 2rem;
+      word-break: break-all;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .card h2 { font-size: 1.05rem; margin: 0 0 0.75rem; }
+    .card .lead { margin-top: 0; color: #444; font-size: 0.95rem; }
+    .part-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #666;
+      margin: 2.5rem 0 0.5rem;
+      font-weight: 600;
+    }
+    .mermaid { display: flex; justify-content: center; overflow-x: auto; }
+    hr.sep { border: none; border-top: 1px dashed #ccc; margin: 2rem 0; }
+    footer { font-size: 0.8rem; color: #666; margin-top: 2rem; }
+    a { color: #1565c0; }
+  </style>
+</head>
+<body>
+  <h1>教材設計と <code>railway-shunting-diagram</code> スキルの図解</h1>
+  <p class="sub">
+    <strong>パートA</strong> は公開ページ
+    <a href="https://railway-shunting-basics.surge.sh/railway-shunting-basics.html" target="_blank" rel="noopener">車両基地の入換と信号（新人向けの地図）</a>
+    の読み方・設計の軸。<strong>パートB</strong> はその背後で型・用語・注意を規定する Claude 用スキル
+    <code>railway-shunting-diagram</code> の構造と手順。
+  </p>
+  <p class="path-note">
+    スキル実体の例（Claude）:
+    <code>C:\Users\skyac\src\.claude\skills\railway-shunting-diagram\SKILL.md</code>
+    — Cursor でも使う場合は <code>%USERPROFILE%\.cursor\skills\railway-shunting-diagram\</code> へ同型コピー可。
+  </p>
+
+  <p class="part-label">パートB · スキル</p>
+
+  <div class="card">
+    <h2>B-1. スキル全体像 — エントリと参照のレイヤ</h2>
+    <p class="lead">YAML の <code>description</code> で「いつこのスキルを読むか」をエージェントに伝え、本文はワークフロー、詳細は <code>references/</code> に分離（SSOT とトークン節約）。</p>
+    <pre class="mermaid">
+flowchart TB
+  subgraph skentry["エントリ（SKILL.md 先頭）"]
+    FM["YAML frontmatter<br/>name は railway-shunting-diagram"]
+    DESC["description<br/>WHAT + WHEN + トリガー語<br/>（図解・入換・新人教育…）"]
+    FM --> DESC
+  end
+  subgraph body["本文（SKILL.md）"]
+    WF["ワークフロー Step 1〜5<br/>禁止・慎重領域"]
+  end
+  subgraph refs["references/（詳細の正本）"]
+    H["hearing-context.md<br/>ヒアリング・読者・成功定義"]
+    D["domain-reference.md<br/>用語・比較・無線例・庫前入信"]
+    O["output-guide.md<br/>表・フロー・注意の型"]
+  end
+  skentry --> body
+  body --> H
+  H --> D
+  D --> O
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>B-2. 図解を作る前に読む順番</h2>
+    <p class="lead">スキル本文の指示どおり、生成前にヒアリング文脈とドメイン参照を読み、数値・手順はユーザー／規程を正とする。</p>
+    <pre class="mermaid">
+flowchart LR
+  START(["図解・教材の依頼"]) --> R1["hearing-context.md"]
+  R1 --> R2["domain-reference.md"]
+  R2 --> GEN["コンテンツ生成<br/>省略・矛盾チェック"]
+  GEN --> OUT["output-guide.md に沿って<br/>Markdown / HTML"]
+  OUT --> NOTE["必須の注意書き<br/>規程が正・代替ではない"]
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>B-3. ワークフロー Step 1〜5（スキル本文の対応図）</h2>
+    <pre class="mermaid">
+flowchart TB
+  S1["Step 1 目的の確認<br/>読者・成功・トーン"]
+  S2["Step 2 図の型を選ぶ<br/>比較表 / 無線 / 役割 / 1用語1枚"]
+  S3["Step 3 コンテンツ生成<br/>domain 優先・誘導信号の注記・庫前は通告/現示分離"]
+  S4["Step 4 出力形式<br/>Markdown+Mermaid または HTML テンプレ"]
+  S5["Step 5 必ず注意<br/>区所規程・教育用であって命令代替ではない"]
+  S1 --> S2 --> S3 --> S4 --> S5
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>B-4. description がエージェントに与えるシグナル</h2>
+    <p class="lead">ユーザーの発話に含まれる語が <code>description</code> のトリガーと重なると、このスキルが候補として読まれるイメージ。</p>
+    <pre class="mermaid">
+flowchart TB
+  U["ユーザー<br/>図解 / 新人教育 / 入換・信号の整理 / 比較表 / フロー …"]
+  U --> M{"description の<br/>WHEN・キーワードと一致？"}
+  M -->|する| LOAD["SKILL.md + 必要な references を読む"]
+  M -->|しない| OTHER["別スキル or 一般応答"]
+  LOAD --> OUT2["パートA に近い構造の<br/>教材アウトプット"]
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>B-5. スキルと公開教材ページの関係（要約）</h2>
+    <pre class="mermaid">
+flowchart LR
+  SK["railway-shunting-diagram<br/>スキル"]
+  SK --> T["型・用語・無線例・注意の枠"]
+  T --> P["Surge 等の HTML<br/>または社内 Markdown"]
+  P --> R["読者: 新人が大枠把握"]
+    </pre>
+  </div>
+
+  <hr class="sep" />
+
+  <p class="part-label">パートA · 公開ページの設計（読み取り図解）</p>
+
+  <div class="card">
+    <h2>A-1. 学習の順序設計（地図としての読み方）</h2>
+    <p class="lead">用語の土台 → 線路イメージ → 区分 → 対比 → 役割 → 手順例、の順で、いきなり手順に飛ばさない構成。</p>
+    <pre class="mermaid">
+flowchart TB
+  A["まず4語<br/>発点・着点・進路・防護区間"] --> B["線路イメージで<br/>進路と防護の関係"]
+  B --> C["信号・標識・合図の3区分<br/>（誰に何を示すか）"]
+  C --> D["入信・入標・誘導の対比<br/>進路のみ / 進路＋防護"]
+  D --> E["誰が何をするか<br/>庫前入信の分岐"]
+  E --> F["無線台本例<br/>型の提示"]
+  F --> G["いつ入信か入標か<br/>連動・非連動と保証主体"]
+  G --> H["教材としての注意<br/>（規程が正・代替ではない）"]
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>A-2. 整理の中核 — 「進路」と「防護」を軸にした対比</h2>
+    <p class="lead">入信・入標・誘導の違いを、進路の構成と防護区間の有無で一本化して説明している点。</p>
+    <pre class="mermaid">
+flowchart LR
+  subgraph nyushin["入換信号機（入信）"]
+    A1["進路を構成"]
+    A2["防護区間を付与"]
+  end
+  subgraph nyuhyo["入換標識（入標）"]
+    B1["進路のみ"]
+    B2["防護なし<br/>誘導で安全確認"]
+  end
+  subgraph yudo["誘導信号機（誘導）"]
+    C1["進路＋防護"]
+    C2["速度・距離は教材メモ"]
+  end
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>A-3. 安全の説明 — 「誰が・何が保証するか」</h2>
+    <pre class="mermaid">
+flowchart TB
+  Q{"安全の保証は？"}
+  Q -->|設備| D["入換信号機が保証<br/>合図不要・運転士単独可のイメージ"]
+  Q -->|人| H["誘導合図が保証<br/>入標・推進・ATS故障時など"]
+    </pre>
+  </div>
+
+  <div class="card">
+    <h2>A-4. 現場運用に触れるときの注意（ページ上の姿勢）</h2>
+    <ul>
+      <li>線名・番線・通話文言・速度・距離は<strong>所属の運転取扱い・業務手順が正</strong>と明記。</li>
+      <li>新人が<strong>大枠をつかむための図解</strong>であり、運転命令や現場判断の<strong>代替ではない</strong>と区切る。</li>
+      <li>ヒアリングとスキルに基づく<strong>教材ドラフト</strong>であることを示し、出典・限界を透明にする。</li>
+    </ul>
+  </div>
+
+  <footer>
+    このHTMLはローカルで開くと CDN から Mermaid を読み込みます。オフライン用は Mermaid Live Editor 等へコピーするか、ビルド時に静的SVG化してください。
+  </footer>
+</body>
+</html>
